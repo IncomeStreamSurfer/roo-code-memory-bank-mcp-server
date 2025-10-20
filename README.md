@@ -268,8 +268,6 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 
 <div align="center">
 
-**Built with ❤️ for AI-powered development workflows**
-
 [Documentation](DEVELOPMENT.md) • [Issues](https://github.com/IncomeStreamSurfer/roo-code-memory-bank-mcp-server/issues) • [Discussions](https://github.com/IncomeStreamSurfer/roo-code-memory-bank-mcp-server/discussions)
 
 </div>
