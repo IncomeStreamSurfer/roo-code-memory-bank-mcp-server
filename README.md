@@ -1,119 +1,275 @@
 # Roo Code Memory Bank MCP Server
 
-This project implements the core functionality of the [Roo Code Memory Bank](https://github.com/GreatScottyMac/roo-code-memory-bank) system as a Model Context Protocol (MCP) server. It allows AI assistants to maintain project context across sessions by interacting with a file-based memory bank using structured MCP tools.
+<div align="center">
 
-## Features
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue?logo=typescript)](https://www.typescriptlang.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-18%2B-green?logo=node.js)](https://nodejs.org/)
+[![MCP](https://img.shields.io/badge/MCP-0.5-orange)](https://modelcontextprotocol.io/)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-This MCP server provides the following tools:
+</div>
 
-*   **`initialize_memory_bank`**: Creates the `memory-bank/` directory and standard `.md` files (`productContext.md`, `activeContext.md`, `progress.md`, `decisionLog.md`, `systemPatterns.md`) with initial templates.
-    *   *Input*: (Optional) `{ "project_brief_content": string }`
-    *   *Output*: `{ "status": "success" | "error", "messages"?: string[], "message"?: string }`
-*   **`check_memory_bank_status`**: Checks if the `memory-bank/` directory exists and lists the `.md` files within it.
-    *   *Input*: `{}`
-    *   *Output*: `{ "exists": boolean, "files": string[] }`
-*   **`read_memory_bank_file`**: Reads the full content of a specified memory bank file.
-    *   *Input*: `{ "file_name": string }`
-    *   *Output*: `{ "content": string }` or error object.
-*   **`append_memory_bank_entry`**: Appends a new, timestamped entry to a specified file, optionally under a specific markdown header. Creates the file if it doesn't exist.
-    *   *Input*: `{ "file_name": string, "entry": string, "section_header"?: string }`
-    *   *Output*: `{ "status": "success" | "error", "message": string }`
+Enterprise-grade Model Context Protocol (MCP) server implementing the [Roo Code Memory Bank](https://github.com/GreatScottyMac/roo-code-memory-bank) system. Enables AI assistants to maintain persistent project context across sessions with advanced features like search, templates, and performance caching.
 
-## Prerequisites
+## ✨ Key Features
 
-*   Node.js (v18 or later recommended)
-*   npm (usually included with Node.js)
-*   An MCP client environment (like the one used by Cline) capable of managing and launching MCP servers.
+### 🚀 **Enhanced MCP Tools**
+- **Memory Bank Management**: Initialize, status check, read, and append operations
+- **Advanced Validation**: Zod-powered runtime validation with sanitization
+- **Template Engine**: Custom templates with variables, conditionals, and loops
+- **Full-text Search**: Powerful search with tag filtering and relevance scoring
+- **Performance Caching**: LRU cache system for optimal performance
 
-## Installation
+### 🏗️ **Enterprise Architecture**
+- **Layered Design**: Service layer, validation layer, data access layer
+- **Type Safety**: Strict TypeScript with comprehensive interfaces
+- **Error Handling**: Custom error classes with structured responses
+- **Structured Logging**: Winston-based logging with multiple levels
+- **Configuration Management**: Environment-based configuration system
 
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/IncomeStreamSurfer/roo-code-memory-bank-mcp-server.git
-    cd roo-code-memory-bank-mcp-server
-    ```
-2.  **Install dependencies:**
-    ```bash
-    npm install
-    ```
-3.  **Build the project:**
-    ```bash
-    npm run build
-    ```
-    This compiles the TypeScript code into JavaScript in the `dist/` directory.
+### ⚡ **Performance Optimizations**
+- **LRU Caching**: File content and search result caching
+- **Background Indexing**: Pre-built search indices for fast queries
+- **Memory Management**: Automatic cleanup and resource optimization
+- **Async Operations**: Modern async/await patterns throughout
 
-## Configuration (for Cline MCP Client)
+## 🛠️ Tools Reference
 
-To make this server available to your AI assistant (like Cline), you need to add its configuration to your MCP settings file (e.g., `cline_mcp_settings.json`).
+| Tool | Description | Enhanced Features |
+|------|-------------|-------------------|
+| `initialize_memory_bank` | Creates memory bank structure | ✅ Template support, validation |
+| `check_memory_bank_status` | Checks memory bank status | ✅ Detailed file info, caching |
+| `read_memory_bank_file` | Reads file content | ✅ Caching, validation |
+| `append_memory_bank_entry` | Adds timestamped entries | ✅ Tags, sections, templates |
 
-Find the `mcpServers` object in your settings file and add the following entry:
+### Enhanced Input/Output Examples
+
+#### `append_memory_bank_entry` - Now with tags support
+```json
+{
+  "file_name": "decisionLog.md",
+  "entry": "Decided to use TypeScript for better type safety",
+  "section_header": "## Architecture Decisions",
+  "tags": ["typescript", "architecture", "important"]
+}
+```
+
+## 📦 Installation
+
+### Prerequisites
+- **Node.js** v18 or later
+- **npm** (included with Node.js)
+- **MCP Client** (e.g., Claude, Cline)
+
+### Quick Setup
+```bash
+# Clone repository
+git clone https://github.com/IncomeStreamSurfer/roo-code-memory-bank-mcp-server.git
+cd roo-code-memory-bank-mcp-server
+
+# Install dependencies
+npm install
+
+# Build project
+npm run build
+
+# Run tests (optional)
+npm test
+```
+
+## ⚙️ Configuration
+
+### Environment Variables
+```bash
+# Memory Bank Settings
+MEMORY_BANK_DIR=memory-bank      # Directory name
+MAX_FILE_SIZE=10485760          # Max file size (10MB)
+
+# Logging Configuration
+LOG_LEVEL=info                  # error, warn, info, debug
+ENABLE_FILE_LOGGING=true        # Enable file logging
+
+# Validation & Performance
+STRICT_MODE=true                # Enable strict validation
+```
+
+### MCP Client Configuration
+
+For **Claude/Cline**, add to your MCP settings:
 
 ```json
 {
   "mcpServers": {
-    // ... other server configurations ...
-
     "roo-code-memory-bank-mcp": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/roo-code-memory-bank-mcp-server/dist/index.js"
+      ],
+      "env": {
+        "LOG_LEVEL": "info"
+      },
       "autoApprove": [
         "initialize_memory_bank",
-        "check_memory_bank_status",
+        "check_memory_bank_status", 
         "read_memory_bank_file",
         "append_memory_bank_entry"
       ],
       "disabled": false,
       "timeout": 60,
-      "command": "node", // Or "cmd.exe" with "/c node ..." on Windows if needed
-      "args": [
-        // IMPORTANT: Replace this path with the actual absolute path
-        // to the compiled index.js file on your system
-        "/path/to/your/cloned/repo/roo-code-memory-bank-mcp-server/dist/index.js"
-      ],
-      "env": {},
       "transportType": "stdio"
     }
-
-    // ... other server configurations ...
   }
 }
 ```
 
-**Important:** Replace `/path/to/your/cloned/repo/` with the correct absolute path to where you cloned the repository on your machine. Ensure the path separator is correct for your operating system (e.g., use backslashes `\` on Windows).
+## 🚀 Advanced Features
 
-## Running the Server
+### 🔍 Search & Discovery
+```typescript
+// Full-text search with tag filtering
+const results = await search({
+  text: "architecture decision",
+  tags: ["important", "backend"],
+  dateRange: { from: lastWeek, to: now },
+  limit: 10
+});
+```
 
-You don't typically need to run the server manually. The MCP client (like Cline) will automatically start the server using the `command` and `args` specified in the configuration file when one of its tools is called for the first time.
+### 📋 Template System
+```typescript
+// Use built-in templates
+const entry = await renderTemplate('decision-entry', {
+  decision: 'Use microservices architecture',
+  context: 'Need better scalability',
+  consequences: 'Increased complexity but better scalability'
+});
+```
 
-If you want to test it manually, you can run `npm start` from the project directory.
+### ⚡ Performance Monitoring
+```typescript
+// Cache statistics
+const stats = cacheManager.getOverallStats();
+console.log(`Cache hit rate: ${stats.fileCache.hitRate}%`);
+```
 
-## Usage
+## 🧪 Development
 
-The AI assistant interacts with the server using the defined tools. The typical workflow involves:
+### Project Structure
+```
+src/
+├── types/              # TypeScript definitions
+├── validation/         # Input validation & schemas
+├── errors/            # Error handling system
+├── logging/           # Structured logging
+├── config/            # Configuration management
+├── services/          # Business logic layer
+├── templates/         # Template engine
+├── search/           # Search & indexing
+├── cache/            # Performance caching
+└── __tests__/        # Test utilities
+```
 
-1.  Checking the memory bank status (`check_memory_bank_status`).
-2.  Initializing if needed (`initialize_memory_bank`).
-3.  Reading relevant files (`read_memory_bank_file`) to gain context.
-4.  Appending entries (`append_memory_bank_entry`) as decisions are made or progress occurs.
+### Development Commands
+```bash
+npm run watch          # Development mode with auto-reload
+npm run build          # Production build
+npm test              # Run all tests
+npm run test:watch    # Test in watch mode
+```
 
-The `memory-bank/` directory will be created in the same directory where the server process is started (which should be the root of this project directory when launched via the MCP client configuration).
+### Testing
+- **Unit Tests**: Jest-based testing for all components
+- **Integration Tests**: Service layer and workflow testing
+- **Type Safety**: Full TypeScript strict mode compilation
 
+## 📊 Performance & Monitoring
 
-### Custom instructions
+### Built-in Metrics
+- **Cache Hit Rates**: File and search result caching efficiency
+- **Search Performance**: Query execution times and result relevance
+- **Memory Usage**: Automatic cleanup and resource management
+- **Error Tracking**: Structured error logging and monitoring
 
-Set these instructions inside Roo
+### Logging Levels
+- **ERROR**: Critical errors and exceptions
+- **WARN**: Warning conditions and recoverable errors  
+- **INFO**: General operational messages
+- **DEBUG**: Detailed debugging information
 
-You must use MCPs where needed
+## 🔧 API Integration
 
-I have a specific MCP flow:
+### Custom Instructions for AI Assistants
 
-Use context7 to find any relevant documentation pieces you will need for this process, ensure to feed any relevant knoweldege to any relevant subtasks - use context7 at all times to do research on important documentation if you're unsure of something
-Use google maps mcp in order to search for <niche> + <county> - this will allow us to find the basic businesses we need to accomplish our task
-Use brave search mcp to find URLs to scrape
-Use fetch mcp with fetch_txt and fetch_markdown to find text and images on pages in order to convert into JSON files and create something in-depth
-Use openrouter search to find general sentiment of topics, reviews, etc.
+Add these instructions to your AI assistant for optimal memory bank usage:
 
-**Utilize the `roo-code-memory-bank-mcp` server to maintain project context:**
-*   At the start of a task or significant subtask, use `check_memory_bank_status`.
-*   If the memory bank exists (`exists: true`), use `read_memory_bank_file` for relevant files (e.g., `productContext.md`, `activeContext.md`) to load the current project context.
-*   Incorporate this loaded context into your planning and execution.
-*   When making significant decisions, progress updates, or architectural changes, use `append_memory_bank_entry` to record the information in the appropriate file (`decisionLog.md`, `progress.md`, etc.), ensuring context persistence.
-*   If the memory bank doesn't exist, consider using `initialize_memory_bank` if appropriate for the project.
+```markdown
+**Memory Bank Integration:**
+- Start tasks with `check_memory_bank_status`
+- Load context with `read_memory_bank_file` for relevant files
+- Record decisions in `decisionLog.md` with tags
+- Track progress in `progress.md` with timestamps
+- Use templates for consistent formatting
+- Leverage search for finding relevant previous entries
+```
+
+## 🎯 Use Cases
+
+### 📋 Project Management
+- **Decision Tracking**: Record architectural and design decisions
+- **Progress Monitoring**: Track milestones and deliverables  
+- **Context Preservation**: Maintain project state across sessions
+
+### 🔍 Knowledge Management
+- **Search & Discovery**: Find relevant information quickly
+- **Template Consistency**: Standardized documentation formats
+- **Tag Organization**: Categorize and filter content
+
+### 🚀 Development Workflows
+- **Code Reviews**: Document review decisions and feedback
+- **Architecture Evolution**: Track system design changes
+- **Team Collaboration**: Share context across team members
+
+## 📈 Roadmap
+
+### Version 0.3.0 (Planned)
+- [ ] Web dashboard for memory bank visualization
+- [ ] Git integration for version control
+- [ ] Advanced analytics and reporting
+- [ ] Real-time collaboration features
+
+### Version 0.4.0 (Planned)
+- [ ] Plugin system for custom extensions
+- [ ] Multi-project support
+- [ ] Advanced search with AI-powered relevance
+- [ ] Export/import capabilities
+
+## 🤝 Contributing
+
+We welcome contributions! Please see our [Development Guide](DEVELOPMENT.md) for detailed information.
+
+### Quick Contributing Steps
+1. Fork the repository
+2. Create a feature branch
+3. Add tests for new features
+4. Ensure TypeScript compilation
+5. Submit a pull request
+
+## 📄 License
+
+This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.
+
+## 🙏 Acknowledgments
+
+- Original [Roo Code Memory Bank](https://github.com/GreatScottyMac/roo-code-memory-bank) concept
+- [Model Context Protocol](https://modelcontextprotocol.io/) specification
+- TypeScript and Node.js ecosystems
+
+---
+
+<div align="center">
+
+**Built with ❤️ for AI-powered development workflows**
+
+[Documentation](DEVELOPMENT.md) • [Issues](https://github.com/IncomeStreamSurfer/roo-code-memory-bank-mcp-server/issues) • [Discussions](https://github.com/IncomeStreamSurfer/roo-code-memory-bank-mcp-server/discussions)
+
+</div>
