@@ -7,43 +7,18 @@ import {
   ListToolsRequestSchema,
   Tool,
 } from "@modelcontextprotocol/sdk/types.js";
-import chalk from 'chalk';
-import fs from 'fs/promises'; // Use promises for async operations
-import path from 'path';
-// import { fileURLToPath } from 'url'; // Removed import.meta.url usage
+import { MemoryBankService } from './services/memory-bank.service.js';
+import { validateInput } from './validation/middleware.js';
+import { 
+  EntrySchema, 
+  InitializeSchema, 
+  ReadFileSchema 
+} from './validation/schemas.js';
+import { handleError } from './errors/handlers.js';
+import { logInfo, logError } from './logging/logger.js';
+import { MCPResponse } from './types/mcp.types.js';
 
-// --- Constants ---
-const MEMORY_BANK_DIR_NAME = "memory-bank";
-// Use process.cwd() which should be the project root when the server is run
-const BASE_PATH = process.cwd();
-const MEMORY_BANK_PATH = path.join(BASE_PATH, MEMORY_BANK_DIR_NAME);
-
-const INITIAL_FILES: { [key: string]: string } = {
-  "productContext.md": `# Product Context\n\nThis file provides a high-level overview...\n\n*`,
-  "activeContext.md": `# Active Context\n\nThis file tracks the project's current status...\n\n*`,
-  "progress.md": `# Progress\n\nThis file tracks the project's progress...\n\n*`,
-  "decisionLog.md": `# Decision Log\n\nThis file records architectural and implementation decisions...\n\n*`,
-  "systemPatterns.md": `# System Patterns *Optional*\n\nThis file documents recurring patterns...\n\n*`
-};
-
-// --- Helper Functions ---
-
-function getCurrentTimestamp(): string {
-  return new Date().toISOString().replace('T', ' ').substring(0, 19);
-}
-
-async function ensureMemoryBankDir(): Promise<void> {
-  try {
-    await fs.access(MEMORY_BANK_PATH);
-  } catch (error) {
-    // Directory doesn't exist, create it
-    await fs.mkdir(MEMORY_BANK_PATH, { recursive: true });
-    console.error(chalk.green(`Created memory bank directory: ${MEMORY_BANK_PATH}`));
-  }
-}
-
-// --- Tool Definitions ---
-
+// Tool definitions with improved schemas - melut
 const INITIALIZE_MEMORY_BANK_TOOL: Tool = {
   name: "initialize_memory_bank",
   description: "Creates the memory-bank directory and standard .md files with initial templates.",
@@ -57,14 +32,15 @@ const INITIALIZE_MEMORY_BANK_TOOL: Tool = {
     },
     required: []
   }
-  // Output: Confirmation message (handled in implementation)
 };
 
 const CHECK_MEMORY_BANK_STATUS_TOOL: Tool = {
   name: "check_memory_bank_status",
   description: "Checks if the memory-bank directory exists and lists the .md files within it.",
-  inputSchema: { type: "object", properties: {} } // No input needed
-  // Output: { exists: boolean, files: string[] } (handled in implementation)
+  inputSchema: { 
+    type: "object", 
+    properties: {} 
+  }
 };
 
 const READ_MEMORY_BANK_FILE_TOOL: Tool = {
@@ -75,12 +51,12 @@ const READ_MEMORY_BANK_FILE_TOOL: Tool = {
     properties: {
       file_name: {
         type: "string",
-        description: "The name of the memory bank file (e.g., 'productContext.md')"
+        description: "The name of the memory bank file (e.g., 'productContext.md')",
+        pattern: "^[a-zA-Z0-9._-]+\\.md$"
       }
     },
     required: ["file_name"]
   }
-  // Output: { content: string } (handled in implementation)
 };
 
 const APPEND_MEMORY_BANK_ENTRY_TOOL: Tool = {
@@ -91,20 +67,29 @@ const APPEND_MEMORY_BANK_ENTRY_TOOL: Tool = {
     properties: {
       file_name: {
         type: "string",
-        description: "The name of the memory bank file to append to."
+        description: "The name of the memory bank file to append to.",
+        pattern: "^[a-zA-Z0-9._-]+\\.md$"
       },
       entry: {
         type: "string",
-        description: "The content of the entry to append."
+        description: "The content of the entry to append.",
+        minLength: 1
       },
       section_header: {
         type: "string",
         description: "(Optional) The exact markdown header (e.g., '## Decision') to append under."
+      },
+      tags: {
+        type: "array",
+        items: {
+          type: "string",
+          pattern: "^[a-zA-Z0-9_-]+$"
+        },
+        description: "(Optional) Tags to associate with this entry"
       }
     },
     required: ["file_name", "entry"]
   }
-  // Output: Confirmation message (handled in implementation)
 };
 
 const ALL_TOOLS = [
@@ -114,179 +99,111 @@ const ALL_TOOLS = [
   APPEND_MEMORY_BANK_ENTRY_TOOL
 ];
 
-// --- Server Logic ---
-
+// Enhanced server class with validation - melut
 class RooMemoryBankServer {
+  private service: MemoryBankService;
 
-  async initializeMemoryBank(input: any): Promise<{ content: Array<{ type: string; text: string }>; isError?: boolean }> {
-    try {
-      await ensureMemoryBankDir();
-      let initializationMessages: string[] = [];
-
-      for (const [fileName, template] of Object.entries(INITIAL_FILES)) {
-        const filePath = path.join(MEMORY_BANK_PATH, fileName);
-        try {
-          await fs.access(filePath);
-          initializationMessages.push(`File ${fileName} already exists.`);
-        } catch {
-          // File doesn't exist, create it
-          let content = template;
-          // Add timestamp to initial content
-          content = content.replace('YYYY-MM-DD HH:MM:SS', getCurrentTimestamp());
-
-          // Special handling for project brief in productContext.md
-          if (fileName === "productContext.md" && input?.project_brief_content) {
-             content = content.replace('...', `based on project brief:\n\n${input.project_brief_content}\n\n...`);
-          }
-
-          await fs.writeFile(filePath, content);
-          initializationMessages.push(`Created file: ${fileName}`);
-        }
-      }
-      return { content: [{ type: "text", text: JSON.stringify({ status: "success", messages: initializationMessages }, null, 2) }] };
-    } catch (error: any) {
-      console.error(chalk.red("Error initializing memory bank:"), error);
-      return { content: [{ type: "text", text: JSON.stringify({ status: "error", message: error.message }, null, 2) }], isError: true };
-    }
+  constructor() {
+    this.service = new MemoryBankService();
+    logInfo('RooMemoryBankServer initialized');
   }
 
-  async checkMemoryBankStatus(): Promise<{ content: Array<{ type: string; text: string }>; isError?: boolean }> {
-     try {
-        await fs.access(MEMORY_BANK_PATH);
-        const files = await fs.readdir(MEMORY_BANK_PATH);
-        const mdFiles = files.filter(f => f.endsWith('.md'));
-        return { content: [{ type: "text", text: JSON.stringify({ exists: true, files: mdFiles }, null, 2) }] };
-     } catch (error) {
-        // If access fails, directory likely doesn't exist
-        return { content: [{ type: "text", text: JSON.stringify({ exists: false, files: [] }, null, 2) }] };
-     }
+  async initializeMemoryBank(input: unknown): Promise<MCPResponse> {
+    const validation = validateInput(InitializeSchema, input);
+    if (!validation.isValid) {
+      logError('Validation failed for initialize_memory_bank', new Error(validation.errors.join(', ')));
+      return handleError(new Error('Validation failed: ' + validation.errors.join(', ')));
+    }
+    
+    return this.service.initializeMemoryBank(validation.data);
   }
 
-  async readMemoryBankFile(input: any): Promise<{ content: Array<{ type: string; text: string }>; isError?: boolean }> {
-    const fileName = input?.file_name;
-    if (!fileName || typeof fileName !== 'string') {
-      return { content: [{ type: "text", text: JSON.stringify({ status: "error", message: "Missing or invalid 'file_name' parameter." }, null, 2) }], isError: true };
-    }
-    const filePath = path.join(MEMORY_BANK_PATH, fileName);
-    try {
-      const fileContent = await fs.readFile(filePath, 'utf-8');
-      return { content: [{ type: "text", text: JSON.stringify({ content: fileContent }, null, 2) }] };
-    } catch (error: any) {
-      console.error(chalk.red(`Error reading file ${fileName}:`), error);
-      return { content: [{ type: "text", text: JSON.stringify({ status: "error", message: `Failed to read file ${fileName}: ${error.message}` }, null, 2) }], isError: true };
-    }
+  async checkMemoryBankStatus(): Promise<MCPResponse> {
+    return this.service.checkMemoryBankStatus();
   }
 
-  async appendMemoryBankEntry(input: any): Promise<{ content: Array<{ type: string; text: string }>; isError?: boolean }> {
-     const { file_name: fileName, entry, section_header: sectionHeader } = input;
+  async readMemoryBankFile(input: unknown): Promise<MCPResponse> {
+    const validation = validateInput(ReadFileSchema, input);
+    if (!validation.isValid) {
+      logError('Validation failed for read_memory_bank_file', new Error(validation.errors.join(', ')));
+      return handleError(new Error('Validation failed: ' + validation.errors.join(', ')));
+    }
+    
+    return this.service.readMemoryBankFile(validation.data);
+  }
 
-     if (!fileName || typeof fileName !== 'string') {
-       return { content: [{ type: "text", text: JSON.stringify({ status: "error", message: "Missing or invalid 'file_name' parameter." }, null, 2) }], isError: true };
-     }
-     if (!entry || typeof entry !== 'string') {
-       return { content: [{ type: "text", text: JSON.stringify({ status: "error", message: "Missing or invalid 'entry' parameter." }, null, 2) }], isError: true };
-     }
-
-     const filePath = path.join(MEMORY_BANK_PATH, fileName);
-     const timestamp = getCurrentTimestamp();
-     const formattedEntry = `\n[${timestamp}] - ${entry}\n`;
-
-     try {
-       await ensureMemoryBankDir(); // Ensure directory exists before appending
-
-       if (sectionHeader && typeof sectionHeader === 'string') {
-         let fileContent = "";
-         try {
-            fileContent = await fs.readFile(filePath, 'utf-8');
-         } catch (readError: any) {
-             if (readError.code === 'ENOENT') { // File doesn't exist, create it
-                 console.warn(chalk.yellow(`File ${fileName} not found, creating.`));
-                 // Use initial template if available, otherwise just the header and entry
-                 const initialTemplate = INITIAL_FILES[fileName] ? INITIAL_FILES[fileName].replace('YYYY-MM-DD HH:MM:SS', timestamp) : '';
-                 fileContent = initialTemplate;
-             } else {
-                 throw readError; // Re-throw other read errors
-             }
-         }
-
-
-         const headerIndex = fileContent.indexOf(sectionHeader);
-         if (headerIndex !== -1) {
-           // Find the end of the section (next header or end of file)
-           const nextHeaderIndex = fileContent.indexOf('\n##', headerIndex + sectionHeader.length);
-           const insertIndex = (nextHeaderIndex !== -1) ? nextHeaderIndex : fileContent.length;
-           const updatedContent = fileContent.slice(0, insertIndex).trimEnd() + '\n' + formattedEntry.trimStart() + fileContent.slice(insertIndex);
-           await fs.writeFile(filePath, updatedContent);
-         } else {
-           // Header not found, append to the end with the header
-           console.warn(chalk.yellow(`Header "${sectionHeader}" not found in ${fileName}. Appending header and entry to the end.`));
-           await fs.appendFile(filePath, `\n${sectionHeader}\n${formattedEntry}`);
-         }
-       } else {
-         // No section header, just append to the end
-         await fs.appendFile(filePath, formattedEntry);
-       }
-
-       return { content: [{ type: "text", text: JSON.stringify({ status: "success", message: `Appended entry to ${fileName}` }, null, 2) }] };
-     } catch (error: any) {
-       console.error(chalk.red(`Error appending to file ${fileName}:`), error);
-       return { content: [{ type: "text", text: JSON.stringify({ status: "error", message: `Failed to append to file ${fileName}: ${error.message}` }, null, 2) }], isError: true };
-     }
-   }
+  async appendMemoryBankEntry(input: unknown): Promise<MCPResponse> {
+    const validation = validateInput(EntrySchema, input);
+    if (!validation.isValid) {
+      logError('Validation failed for append_memory_bank_entry', new Error(validation.errors.join(', ')));
+      return handleError(new Error('Validation failed: ' + validation.errors.join(', ')));
+    }
+    
+    return this.service.appendMemoryBankEntry(validation.data);
+  }
 }
 
-
-// --- Server Setup ---
+// Server setup - melut
 const server = new Server(
   {
     name: "roo-memory-bank-mcp-server",
-    version: "0.1.0", // Initial version
+    version: "0.2.0", // Updated version with improvements - melut
   },
   {
     capabilities: {
-      tools: {}, // Tools are dynamically listed
+      tools: {},
     },
   }
 );
 
 const memoryBankServer = new RooMemoryBankServer();
 
-server.setRequestHandler(ListToolsRequestSchema, async () => ({
-  tools: ALL_TOOLS,
-}));
+// Request handlers - melut
+server.setRequestHandler(ListToolsRequestSchema, async () => {
+  logInfo('Tools list requested');
+  return { tools: ALL_TOOLS };
+});
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const toolName = request.params.name;
   const args = request.params.arguments;
 
-  console.error(chalk.blue(`Received call for tool: ${toolName}`));
-  // console.error(chalk.gray(`Arguments: ${JSON.stringify(args)}`)); // Optional: Log arguments
+  logInfo(`Tool called: ${toolName}`);
 
-  switch (toolName) {
-    case "initialize_memory_bank":
-      return memoryBankServer.initializeMemoryBank(args);
-    case "check_memory_bank_status":
-      return memoryBankServer.checkMemoryBankStatus();
-    case "read_memory_bank_file":
-      return memoryBankServer.readMemoryBankFile(args);
-    case "append_memory_bank_entry":
-      return memoryBankServer.appendMemoryBankEntry(args);
-    default:
-      console.error(chalk.red(`Unknown tool requested: ${toolName}`));
-      return {
-        content: [{ type: "text", text: JSON.stringify({ status: "error", message: `Unknown tool: ${toolName}` }, null, 2) }],
-        isError: true
-      };
+  try {
+    switch (toolName) {
+      case "initialize_memory_bank":
+        return await memoryBankServer.initializeMemoryBank(args);
+      case "check_memory_bank_status":
+        return await memoryBankServer.checkMemoryBankStatus();
+      case "read_memory_bank_file":
+        return await memoryBankServer.readMemoryBankFile(args);
+      case "append_memory_bank_entry":
+        return await memoryBankServer.appendMemoryBankEntry(args);
+      default:
+        const errorMsg = `Unknown tool requested: ${toolName}`;
+        logError(errorMsg);
+        return handleError(new Error(errorMsg));
+    }
+  } catch (error) {
+    logError(`Error in tool ${toolName}`, error instanceof Error ? error : new Error(String(error)));
+    return handleError(error);
   }
 });
 
+// Server startup - melut
 async function runServer() {
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
-  console.error(chalk.green("Roo Memory Bank MCP Server running on stdio"));
+  try {
+    const transport = new StdioServerTransport();
+    await server.connect(transport);
+    logInfo("Roo Memory Bank MCP Server running on stdio");
+  } catch (error) {
+    logError("Failed to start server", error instanceof Error ? error : new Error(String(error)));
+    process.exit(1);
+  }
 }
 
 runServer().catch((error) => {
-  console.error(chalk.red("Fatal error running server:"), error);
+  logError("Fatal error running server", error instanceof Error ? error : new Error(String(error)));
   process.exit(1);
 });
