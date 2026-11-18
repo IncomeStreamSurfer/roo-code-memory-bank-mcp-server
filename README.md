@@ -1,3 +1,5 @@
+[![MseeP.ai Security Assessment Badge](https://mseep.net/pr/incomestreamsurfer-roo-code-memory-bank-mcp-server-badge.png)](https://mseep.ai/app/incomestreamsurfer-roo-code-memory-bank-mcp-server)
+
 # Roo Code Memory Bank MCP Server
 
 > **Free community:** the current version of this, plus my other Claude Code skills, prompts and courses, is in my free Skool community: https://www.skool.com/iss-ai-automation-school-6342/about
